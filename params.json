@@ -1,0 +1,70 @@
+[
+    {
+        "ParameterKey": "ProjectName",
+        "ParameterValue": "MyApp"
+    },
+    {
+        "ParameterKey": "CreatedBy",
+        "ParameterValue": "YourOrg"
+    },
+    {
+        "ParameterKey": "EnvironmentName",
+        "ParameterValue": "QA"
+    },
+    {
+        "ParameterKey": "ShortEnvironmentName",
+        "ParameterValue": "qa"
+    },
+    {
+        "ParameterKey": "WebBucketName",
+        "ParameterValue": "myapp-web"
+    },
+    {
+        "ParameterKey": "WindowsWebBucketName",
+        "ParameterValue": "myapp-Windows-web"
+    },
+    {
+        "ParameterKey": "WindowsCFAcmArn",
+        "ParameterValue": "<your-acm-arn-from-us-east-1>"
+    },
+    {
+        "ParameterKey": "WebCFAcmArn",
+        "ParameterValue": "<your-acm-arn-from-us-east-1>"
+    },
+    {
+        "ParameterKey": "ApiArtifactBucketName",
+        "ParameterValue": "myapp-iac-templates"
+    },
+    {
+        "ParameterKey": "ApiArtifactObjectName",
+        "ParameterValue": "application.zip"
+    },
+    {
+        "ParameterKey": "VpcId",
+        "ParameterValue": "<your-vpc-id>"
+    },
+    {
+        "ParameterKey": "PrivateSubnet1",
+        "ParameterValue": "<your-private-subnet-1-id>"
+    },
+    {
+        "ParameterKey": "PrivateSubnet2",
+        "ParameterValue": "<your-private-subnet-2-id>"
+    },
+    {
+        "ParameterKey": "InstanceType",
+        "ParameterValue": "t3.small"
+    },
+    {
+        "ParameterKey": "PDFServiceECRImageURL",
+        "ParameterValue": "<your-account-id>.dkr.ecr.<region>.amazonaws.com/pdf-service-ecr:latest"
+    },
+    {
+        "ParameterKey": "CloseOutECRImageURL",
+        "ParameterValue": "<your-account-id>.dkr.ecr.<region>.amazonaws.com/closeout-job-ecr:latest"
+    },
+    {
+        "ParameterKey": "ProjectPrefix",
+        "ParameterValue": "myapp"
+    }
+]

@@ -1,0 +1,76 @@
+Description: Creates additional S3 bucket resources
+
+Parameters:
+  ShortEnvironmentName:
+    Description: Enter a short environment name
+    Type: String
+  EnvironmentName:
+    Description: Enter the environment name
+    Type: String
+  ProjectPrefix:
+    Description: Enter a prefix for all resource names
+    Type: String
+    Default: "myapp"
+  CreatedBy:
+    Description: Enter the organization or team name
+    Type: String
+    Default: "YourOrg"
+
+Resources:
+  PSDS3Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      AccessControl: Private
+      BucketName: !Sub "${ProjectPrefix}-documents-${ShortEnvironmentName}"
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+        IgnorePublicAcls: true
+      Tags:
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  PdfS3Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      AccessControl: Private
+      BucketName: !Sub "${ProjectPrefix}-pdf-${ShortEnvironmentName}"
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+        IgnorePublicAcls: true
+      Tags:
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  CommonS3Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      AccessControl: Private
+      BucketName: !Sub "${ProjectPrefix}-common-${ShortEnvironmentName}"
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+        IgnorePublicAcls: true
+      Tags:
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+

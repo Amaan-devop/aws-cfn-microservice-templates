@@ -1,0 +1,241 @@
+Description: Creates all resources for a multi-service deployment
+
+Parameters:
+  ProjectName:
+    Description: Enter the project name
+    Type: String
+    Default: "MyApp"
+  CreatedBy:
+    Description: Enter the organization or team name
+    Type: String
+    Default: "YourOrg"
+  WebBucketName:
+    Description: Enter a unique name for the web bucket
+    Type: String
+  Web2BucketName:
+    Description: Enter a unique name for Windows web bucket
+    Type: String
+  WebCFAcmArn:
+    Description: Enter the ARN of ACM certificate for web CloudFront
+    Type: String
+  Web2CFAcmArn:
+    Description: Enter the ARN of ACM certificate for Windows CloudFront
+    Type: String
+  EnvironmentName:
+    Description: Enter the environment name
+    Type: String
+  ShortEnvironmentName:
+    Description: Enter a short name of your environment
+    Type: String
+  ApiArtifactBucketName:
+    Description: Enter S3 bucket name containing API deployment package
+    Type: String
+  ApiArtifactObjectName:
+    Description: Enter API deployment package name
+    Type: String
+  VpcId:
+    Description: Please enter the VPC id
+    Type: String
+  PrivateSubnet1:
+    Description: Enter subnet id for private subnet 1
+    Type: String
+  PrivateSubnet2:
+    Description: Enter subnet id for private subnet 2
+    Type: String
+  InstanceType:
+    Description: Enter instance type
+    Type: String
+  PDFServiceECRImageURL:
+    Description: Enter ECR image URL for PDF service Lambda
+    Type: String
+  ContainerECRImageURL:
+    Description: Enter ECR image URL for close-out job Lambda
+    Type: String
+  PDFTopicName:
+    Description: Enter SNS topic name for PDF service
+    Type: String
+    Default: "pdf-service-topic"
+  PDFQueueName:
+    Description: Enter SQS queue name for PDF service
+    Type: String
+    Default: "pdf-service-queue"
+  PDFLambdaName:
+    Description: Enter Lambda function name for PDF service
+    Type: String
+    Default: "pdf-service-lambda"
+  ContainerLambdaName:
+    Description: Enter Lambda function name for close-out job
+    Type: String
+    Default: "Container-job-lambda"
+  ApiEC2KeyName:
+    Description: Enter EC2 key pair base name for main API
+    Type: String
+    Default: "api"
+  Service2ApiEC2KeyName:
+    Description: Enter EC2 key pair base name for Rules Engine API
+    Type: String
+    Default: "service-2-api"
+  WindowsApiEC2KeyName:
+    Description: Enter EC2 key pair base name for Windows API
+    Type: String
+    Default: "windows-api"
+  ProjectPrefix:
+    Description: Enter a prefix used for resource names in additional resources
+    Type: String
+    Default: "myapp"
+
+Resources:
+  WebStack:
+    Type: 'AWS::CloudFormation::Stack'
+    Properties:
+      TemplateURL: ./web-cloudfront.yml
+      Parameters:
+        BucketName: !Sub "${WebBucketName}-${ShortEnvironmentName}"
+        CFAcmArn: !Ref WebCFAcmArn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  Web2Stack:
+    Type: 'AWS::CloudFormation::Stack'
+    Properties:
+      TemplateURL: ./web-cloudfront.yml
+      Parameters:
+        BucketName: !Sub "${Web2BucketName}-${ShortEnvironmentName}"
+        CFAcmArn: !Ref Web2CFAcmArn
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  ServiceLambdaStack:
+    Type: 'AWS::CloudFormation::Stack'
+    Properties:
+      TemplateURL: ./lambda-service.yml
+      Parameters:
+        Environment: !Ref EnvironmentName
+        ShortEnvironmentName: !Ref ShortEnvironmentName
+        ECRImageURL: !Ref PDFServiceECRImageURL
+        TopicName: !Ref PDFTopicName
+        QueueName: !Ref PDFQueueName
+        LambdaName: !Ref PDFLambdaName
+        VpcId: !Ref VpcId
+        SubnetIds: !Sub "${PrivateSubnet1},${PrivateSubnet2}"
+        CreatedBy: !Ref CreatedBy
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  ContainerLambdaStack:
+    Type: 'AWS::CloudFormation::Stack'
+    Properties:
+      TemplateURL: ./container-lambda-service.yml
+      Parameters:
+        Environment: !Ref EnvironmentName
+        ShortEnvironmentName: !Ref ShortEnvironmentName
+        ECRImageURL: !Ref ContainerECRImageURL
+        LambdaName: !Ref ContainerLambdaName
+        VpcId: !Ref VpcId
+        SubnetIds: !Sub "${PrivateSubnet1},${PrivateSubnet2}"
+        CreatedBy: !Ref CreatedBy
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  APIStack:
+    Type: 'AWS::CloudFormation::Stack'
+    Properties:
+      TemplateURL: ./api-service.yml
+      Parameters:
+        VpcId: !Ref VpcId
+        PrivateSubnet1: !Ref PrivateSubnet1
+        PrivateSubnet2: !Ref PrivateSubnet2
+        S3BucketParam: !Ref ApiArtifactBucketName
+        S3KeyParam: !Ref ApiArtifactObjectName
+        EC2KeyName: !Ref ApiEC2KeyName
+        ShortEnvironmentName: !Ref ShortEnvironmentName
+        InstanceType: !Ref InstanceType
+        EnvironmentName: !Ref EnvironmentName
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectName
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Createdby
+          Value: !Ref CreatedBy
+
+  # Service2APIStack:
+  #   Type: 'AWS::CloudFormation::Stack'
+  #   Properties:
+  #     TemplateURL: ./api-service-2.yml
+  #     Parameters:
+  #       VpcId: !Ref VpcId
+  #       PrivateSubnet1: !Ref PrivateSubnet1
+  #       PrivateSubnet2: !Ref PrivateSubnet2
+  #       S3BucketParam: !Ref ApiArtifactBucketName
+  #       S3KeyParam: !Ref ApiArtifactObjectName
+  #       EC2KeyName: !Ref Service2ApiEC2KeyName
+  #       ShortEnvironmentName: !Ref ShortEnvironmentName
+  #       EnvironmentName: !Ref EnvironmentName
+  #       InstanceType: !Ref InstanceType
+  #     Tags:
+  #       - Key: Project
+  #         Value: !Ref ProjectName
+  #       - Key: Environment
+  #         Value: !Ref EnvironmentName
+  #       - Key: Createdby
+  #         Value: !Ref CreatedBy
+
+  # WindowsAPIStack:
+  #   Type: 'AWS::CloudFormation::Stack'
+  #   Properties:
+  #     TemplateURL: ./windows-api-service.yml
+  #     Parameters:
+  #       VpcId: !Ref VpcId
+  #       PrivateSubnet1: !Ref PrivateSubnet1
+  #       PrivateSubnet2: !Ref PrivateSubnet2
+  #       S3BucketParam: !Ref ApiArtifactBucketName
+  #       S3KeyParam: !Ref ApiArtifactObjectName
+  #       EC2KeyName: !Ref WindowsApiEC2KeyName
+  #       EnvironmentName: !Ref EnvironmentName
+  #       ShortEnvironmentName: !Ref ShortEnvironmentName
+  #       InstanceType: !Ref InstanceType
+  #     Tags:
+  #       - Key: Project
+  #         Value: !Ref ProjectName
+  #       - Key: Environment
+  #         Value: !Ref EnvironmentName
+  #       - Key: Createdby
+  #         Value: !Ref CreatedBy
+
+  # AdditionalResourcesStack:
+  #   Type: 'AWS::CloudFormation::Stack'
+  #   Properties:
+  #     TemplateURL: ./additional-resources.yml
+  #     Parameters:
+  #       ShortEnvironmentName: !Ref ShortEnvironmentName
+  #       EnvironmentName: !Ref EnvironmentName
+  #       ProjectPrefix: !Ref ProjectPrefix
+  #       CreatedBy: !Ref CreatedBy
+  #     Tags:
+  #       - Key: Project
+  #         Value: !Ref ProjectName
+  #       - Key: Environment
+  #         Value: !Ref EnvironmentName
+  #       - Key: Createdby
+  #         Value: !Ref CreatedBy

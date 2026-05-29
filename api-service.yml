@@ -1,0 +1,163 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Parameters:
+  VpcId:
+    Description: Please enter the VPC id
+    Type: String
+  PrivateSubnet1:
+    Description: Enter subnet id for private subnet 1
+    Type: String
+  PrivateSubnet2:
+    Description: Enter subnet id for private subnet 2
+    Type: String
+  S3BucketParam:
+    Type: String
+    Description: Enter source bundle bucket name.
+  S3KeyParam:
+    Type: String
+    Description: Enter object name of source bundle such as application.zip
+  EC2KeyName:
+    Type: String
+    Description: Enter key pair name
+  EnvironmentName:
+    Type: String
+    Description: Enter name of the environment
+  ShortEnvironmentName:
+    Type: String
+    Description: Enter short name for the environment
+  InstanceType:
+    Type: String
+    Description: Enter instance type
+    Default: t3.small
+    
+Resources:
+  smartApplication:
+    Type: AWS::ElasticBeanstalk::Application
+    Properties:
+      Description: AWS Elastic Beanstalk Smart Application
+  smartApplicationVersion:
+    Type: AWS::ElasticBeanstalk::ApplicationVersion
+    Properties:
+      ApplicationName:
+        Ref: smartApplication
+      Description: AWS ElasticBeanstalk Smart Application Version
+      SourceBundle:
+        S3Bucket: !Ref S3BucketParam
+        S3Key: !Ref S3KeyParam
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName: !Sub "${EC2KeyName}-${ShortEnvironmentName}-key"
+      KeyType: rsa
+  EbsInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref EbsInstanceRole
+  EbsInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ec2.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${EC2KeyName}-${ShortEnvironmentName}"
+          PolicyDocument:
+            Version: 2012-10-17
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:*
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:GetSecretValue
+                  - s3:*
+                  - sns:Publish
+                  - ecs:RunTask
+                  - iam:PassRole
+                Resource: "*"
+      Description: Beanstalk EC2 role
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AWSElasticBeanstalkWebTier
+        - arn:aws:iam::aws:policy/AWSElasticBeanstalkMulticontainerDocker
+        - arn:aws:iam::aws:policy/AWSElasticBeanstalkWorkerTier
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+
+  smartConfigurationTemplate:
+    Type: AWS::ElasticBeanstalk::ConfigurationTemplate
+    Properties:
+      ApplicationName:
+        Ref: smartApplication
+      Description: AWS ElasticBeanstalk Smart Configuration Template
+      OptionSettings:
+        - Namespace: aws:autoscaling:asg
+          OptionName: MinSize
+          Value: "1"
+        - Namespace: aws:autoscaling:asg
+          OptionName: MaxSize
+          Value: "1"
+        - Namespace: aws:elasticbeanstalk:environment
+          OptionName: EnvironmentType
+          Value: SingleInstance
+        - Namespace: aws:elasticbeanstalk:environment:process:default
+          OptionName: HealthCheckPath
+          Value: /
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: IamInstanceProfile
+          Value: !Ref EbsInstanceProfile
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: EC2KeyName
+          Value: !Ref KeyPair
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: InstanceType
+          Value: !Ref InstanceType
+        - Namespace: aws:elasticbeanstalk:healthreporting:system
+          OptionName: SystemType
+          Value: enhanced
+        - Namespace: aws:elasticbeanstalk:cloudwatch:logs
+          OptionName: StreamLogs
+          Value: true
+        - Namespace: aws:elasticbeanstalk:cloudwatch:logs
+          OptionName: RetentionInDays
+          Value: 14
+        - Namespace: aws:ec2:vpc
+          OptionName: VpcId
+          Value: !Ref VpcId
+        - Namespace: aws:ec2:vpc
+          OptionName: AssociatePublicIpAddress
+          Value: false
+        - Namespace: aws:ec2:vpc
+          OptionName: Subnets
+          Value:
+            Fn::Join:
+              - ""
+              - - !Ref PrivateSubnet1
+                - " , "
+                - !Ref PrivateSubnet2
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: DisableIMDSv1
+          Value: true
+      SolutionStackName: 64bit Amazon Linux 2023 v3.10.3 running .NET 8
+  smartEnvironment:
+    Type: AWS::ElasticBeanstalk::Environment
+    Properties:
+      ApplicationName:
+        Ref: smartApplication
+      Description: AWS ElasticBeanstalk Smart Environment
+      TemplateName:
+        Ref: smartConfigurationTemplate
+      VersionLabel:
+        Ref: smartApplicationVersion
+      OptionSettings:
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: ASPNETCORE_ENVIRONMENT
+          Value: !Ref EnvironmentName
+     
+Outputs:
+  EBSApplication:
+    Value: !Ref smartApplication

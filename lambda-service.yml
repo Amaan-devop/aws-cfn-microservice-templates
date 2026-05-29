@@ -1,0 +1,171 @@
+Description: Create SQS standard queue and SNS standard topic with a Subscription for queue
+
+Parameters:
+  QueueName:
+    Description: Enter a name for SQS queue
+    Type: String
+  TopicName:
+    Description: Enter a SNS topic name
+    Type: String
+  Environment:
+    Description: Enter environment name
+    Type: String
+  ShortEnvironmentName:
+    Type: String
+    Description: Enter short name for the environment
+  ECRImageURL:
+    Description: Enter ECRImageURL containing deployment package
+    Type: String
+  LambdaName:
+    Description: Enter Function Name
+    Type: String
+  VpcId:
+    Description: Please enter the VPC id
+    Type: String
+  SubnetIds:
+    Description: Enter list of subnetids with comma seperated
+    Type: CommaDelimitedList
+  CreatedBy:
+    Description: Enter the organization or team name
+    Type: String
+    Default: "YourOrg"
+
+
+Resources:
+  SqsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${QueueName}-${ShortEnvironmentName}'
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 335
+      MessageRetentionPeriod: 985
+      Tags:
+        - Key: "Environment"
+          Value: !Ref Environment
+        - Key: "Createdby"
+          Value: !Ref CreatedBy
+  SqsQeuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action:
+              - sqs:SendMessage
+            Resource: '*'
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref SnsTopic
+      Queues:
+        - !Ref SqsQueue
+  SnsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: !Sub '${TopicName}-${ShortEnvironmentName}'
+      Subscription:
+        - Endpoint: !GetAtt SqsQueue.Arn
+          Protocol: sqs
+      Tags:
+        - Key: "Environment"
+          Value: !Ref Environment
+        - Key: "Createdby"
+          Value: !Ref CreatedBy
+      TopicName: !Sub '${TopicName}-${ShortEnvironmentName}'
+  SnsTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action:
+              - SNS:Publish
+              - SNS:RemovePermission
+              - SNS:SetTopicAttributes
+              - SNS:DeleteTopic
+              - SNS:ListSubscriptionsByTopic
+              - SNS:GetTopicAttributes
+              - SNS:AddPermission
+              - SNS:Subscribe
+            Resource: !Ref SnsTopic
+      Topics:
+        - !Ref SnsTopic
+
+  Lambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures:
+        - "x86_64"
+      Code:
+        ImageUri: !Ref ECRImageURL
+      FunctionName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+      PackageType: "Image"
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: !Ref Environment
+          PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED: false
+      Role: !GetAtt lambdaExecutionForSqs.Arn
+      VpcConfig:
+        SubnetIds: !Ref SubnetIds
+        SecurityGroupIds:
+          - !Ref SecurityGroup
+      Tags:
+        - Key: "Environment"
+          Value: !Ref Environment
+        - Key: "Createdby"
+          Value: !Ref CreatedBy
+      Timeout: 300
+      MemorySize: 1024
+      EphemeralStorage:
+          Size: 512
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow all outbound to client host
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+  LambdaSqsEventSource1:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      BatchSize: 1
+      Enabled: true
+      EventSourceArn: !GetAtt SqsQueue.Arn
+      FunctionName: !Ref Lambda
+      MaximumBatchingWindowInSeconds: 0
+  lambdaExecutionForSqs:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:DeleteMessage
+                  - sqs:ReceiveMessage
+                  - sqs:GetQueueAttributes
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - ssm:*
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:CreateNetworkInterface
+                  - ec2:DeleteNetworkInterface
+                  - s3:GetObject
+                  - s3:PutObject
+                  - secretsmanager:GetSecretValue
+                Resource: "*"

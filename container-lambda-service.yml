@@ -1,0 +1,107 @@
+Description: Create Lambda with events
+Parameters:
+  Environment:
+    Description: Enter environment name
+    Type: String
+  ShortEnvironmentName:
+    Type: String
+    Description: Enter short name for the environment
+  ECRImageURL:
+    Description: Enter ECRImageURL containing deployment package
+    Type: String
+  LambdaName:
+    Description: Enter Function Name
+    Type: String
+  VpcId:
+    Description: Please enter the VPC id
+    Type: String
+  SubnetIds:
+    Description: Enter list of subnetids with comma seperated
+    Type: CommaDelimitedList
+  CreatedBy:
+    Description: Enter the organization or team name
+    Type: String
+    Default: "YourOrg"
+
+
+Resources:
+  Lambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      Architectures:
+        - "x86_64"
+      Code:
+        ImageUri: !Ref ECRImageURL
+      FunctionName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+      PackageType: "Image"
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: !Ref ShortEnvironmentName
+          PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED: false
+      Role: !GetAtt lambdaExecution.Arn
+      VpcConfig:
+        SubnetIds: !Ref SubnetIds
+        SecurityGroupIds:
+          - !Ref SecurityGroup
+      Tags:
+        - Key: "Environment"
+          Value: !Ref Environment
+        - Key: "Createdby"
+          Value: !Ref CreatedBy
+      Timeout: 360
+      MemorySize: 1536
+      EphemeralStorage:
+          Size: 1024
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow all outbound to client host
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+  lambdaExecution:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub '${LambdaName}-${ShortEnvironmentName}'
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - ssm:*
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:CreateNetworkInterface
+                  - ec2:DeleteNetworkInterface
+                  - s3:GetObject
+                  - s3:PutObject
+                  - secretsmanager:GetSecretValue
+                Resource: "*"
+  RateEvent:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub 'trigger-every-two-minutes_${ShortEnvironmentName}'
+      Description: !Sub 'trigger-every-two-minutes_${ShortEnvironmentName}'
+      ScheduleExpression: rate(2 minutes)
+      Targets:
+        - Id: 1
+          Arn: !GetAtt Lambda.Arn
+  PermissionForRateEventToInvokeLambda:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Lambda
+      Action: "lambda:InvokeFunction"
+      Principal: "events.amazonaws.com"
+      SourceArn: !GetAtt RateEvent.Arn
